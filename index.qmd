@@ -1,0 +1,119 @@
+---
+title: "Tarea 3 - Visualización interactiva con Quarto"
+format: html
+Autor: "Alexa Lobo Díaz"
+editor: visual
+execute: 
+  echo: false
+---
+
+# Información del conjunto de datos
+
+# Nombre: Most Streamed Spotify Songs 2024
+
+# Fuente: https://www.kaggle.com/datasets/nelgiriyewithana/most-streamed-spotify-songs-2024
+
+# Filas: 4600 Columnas: 29
+
+# Descripción: This dataset presents a comprehensive compilation of the most streamed songs on Spotify in 2024. It provides extensive insights into each track's attributes, popularity, and presence on various music platforms, offering a valuable resource for music analysts, enthusiasts, and industry professionals. The dataset includes information such as track name, artist, release date, ISRC, streaming statistics, and presence on platforms like YouTube, TikTok, and more.
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+#| 
+library(tidyverse)
+library(DT)
+library(plotly)
+library(janitor)
+library(scales)
+```
+
+```{r}
+#| echo: false
+#| warning: false
+#| message: false
+#| code-fold: false
+  
+ # Carga de datos
+datos <- read_csv("Most Streamed Spotify Songs 2024.csv")
+
+# Limpiar datos con caracteres raros
+datos <- datos %>% mutate(across(where(is.character), ~ iconv(.x, from = "UTF-8", to = "ASCII", sub = "")))
+
+datos <- clean_names(datos)
+
+# Cantidad de filas y columnas
+dim(datos)
+
+# Ver nombres de columnas
+names(datos)
+```
+
+# Tabla interactiva
+
+```{r}
+datatable(
+  datos[, c(
+    "track",
+    "artist",
+    "album_name",
+    "spotify_streams",
+    "you_tube_views"
+  )],
+  options = list(
+    pageLength = 10
+  ),
+  caption = "Tabla interactiva canciones más escuchadas Spotify 2024"
+)
+```
+
+# Grafico 1: Canciones por álbum
+
+```{r}
+albumes <- datos %>%
+  count(album_name, sort = TRUE) %>%
+  slice_head(n = 10)
+
+grafico1 <- ggplot(albumes, aes(x = reorder(album_name, n), y = n, fill = n)) +
+  geom_col() + coord_flip() + labs(title = "Top 10 álbumes con más canciones",
+    x = "Álbum",
+    y = "Cantidad de canciones"
+  )
+ggplotly(grafico1)
+```
+
+# Gráfico 2 — Distribución de reproducciones en Spotify
+
+```{r}
+grafico2 <- ggplot(datos, aes(x = spotify_streams)) + geom_histogram(bins = 20,
+    fill = "skyblue",
+    color = "black"
+  ) +
+  labs(title = "Distribución de reproducciones en Spotify",
+    x = "Reproducciones",
+    y = "Frecuencia"
+  ) + scale_x_continuous(labels = label_number(scale_cut = cut_short_scale())
+)
+ggplotly(grafico2)
+```
+
+```{r}
+# Operación con dplyr
+artistas <- datos %>% group_by(artist) %>% summarize(promedio_streams = mean(spotify_streams, na.rm = TRUE), .groups = "drop") %>% arrange(desc(promedio_streams)) %>% slice_head(n = 10)
+```
+
+# Gráfico 3 — Promedio de streams por artista
+
+```{r}
+grafico3 <- ggplot(artistas, aes(x = reorder(artist, promedio_streams), y = promedio_streams,
+fill = promedio_streams)) + geom_col() + coord_flip() + labs(
+    title = "Top 10 artistas por promedio de streams",
+    x = "Artista",
+    y = "Promedio de streams"
+  ) +
+ scale_y_continuous(labels = label_number(scale_cut = cut_short_scale())
+  ) + scale_fill_continuous(labels = label_number(scale_cut = cut_short_scale())
+  )
+ggplotly(grafico3)
+```
